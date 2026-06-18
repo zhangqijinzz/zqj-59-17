@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { getStorage, setStorage, generateId } from "@/utils/storage";
+import { getStorage, setStorage, generateId, getTodayString } from "@/utils/storage";
 import { getRandomReply, ParentReply } from "@/data/mockMessages";
 
 export type MessageType = "voice" | "drawing";
@@ -24,6 +24,7 @@ interface MessengerState {
   sendMessage: (type: MessageType, content: string) => void;
   simulateReceive: () => void;
   clearCurrentReply: () => void;
+  hasSentMessageToday: () => boolean;
 }
 
 function loadMessages(): Message[] {
@@ -94,6 +95,16 @@ export const useMessengerStore = create<MessengerState>((set, get) => {
 
     clearCurrentReply: () => {
       set({ currentReply: null });
+    },
+
+    hasSentMessageToday: () => {
+      const today = getTodayString();
+      const messages = get().messages;
+      return messages.some(
+        (msg) =>
+          !msg.isFromParent &&
+          new Date(msg.timestamp).toISOString().split("T")[0] === today
+      );
     },
   };
 });

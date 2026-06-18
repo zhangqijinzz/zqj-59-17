@@ -6,6 +6,7 @@ interface UserState {
   avatar: string;
   coins: number;
   mood: string | null;
+  moodDate: string | null;
   streakDays: number;
   lastSignDate: string | null;
   safetyBadges: string[];
@@ -13,9 +14,10 @@ interface UserState {
   setMood: (mood: string) => void;
   addCoins: (amount: number) => void;
   spendCoins: (amount: number) => boolean;
-  checkIn: () => boolean;
+  checkIn: () => { success: boolean; bonusCoins: number; moodBonus: number };
   addSafetyBadge: (badge: string) => void;
   hasBadge: (badge: string) => boolean;
+  isTodayMood: (moodLabel: string) => boolean;
 }
 
 const initialState = {
@@ -23,6 +25,7 @@ const initialState = {
   avatar: "🐦",
   coins: 100,
   mood: null,
+  moodDate: null,
   streakDays: 3,
   lastSignDate: null,
   safetyBadges: [] as string[],
@@ -50,8 +53,9 @@ export const useUserStore = create<UserState>((set, get) => {
     },
 
     setMood: (mood) => {
-      set({ mood });
-      saveToStorage({ ...get(), mood });
+      const today = getTodayString();
+      set({ mood, moodDate: today });
+      saveToStorage({ ...get(), mood, moodDate: today });
     },
 
     addCoins: (amount) => {
@@ -72,7 +76,7 @@ export const useUserStore = create<UserState>((set, get) => {
       const today = getTodayString();
       const lastSign = get().lastSignDate;
 
-      if (lastSign === today) return false;
+      if (lastSign === today) return { success: false, bonusCoins: 0, moodBonus: 0 };
 
       let newStreak = get().streakDays;
       if (lastSign) {
@@ -91,7 +95,9 @@ export const useUserStore = create<UserState>((set, get) => {
       }
 
       const bonusCoins = 10 + (newStreak - 1) * 2;
-      const newCoins = get().coins + bonusCoins;
+      const moodBonus = get().isTodayMood("开心") ? 5 : 0;
+      const totalCoins = bonusCoins + moodBonus;
+      const newCoins = get().coins + totalCoins;
 
       set({
         lastSignDate: today,
@@ -106,7 +112,7 @@ export const useUserStore = create<UserState>((set, get) => {
         coins: newCoins,
       });
 
-      return true;
+      return { success: true, bonusCoins, moodBonus };
     },
 
     addSafetyBadge: (badge) => {
@@ -118,6 +124,11 @@ export const useUserStore = create<UserState>((set, get) => {
 
     hasBadge: (badge) => {
       return get().safetyBadges.includes(badge);
+    },
+
+    isTodayMood: (moodLabel) => {
+      const today = getTodayString();
+      return get().mood === moodLabel && get().moodDate === today;
     },
   };
 });

@@ -1,9 +1,11 @@
-import { useState, useEffect } from "react";
-import { Bird, Sprout, Shield, Compass, Sparkles, Flame, Gift } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import { Bird, Sprout, Shield, Compass, Sparkles, Flame, Gift, Send } from "lucide-react";
+import { Link } from "react-router-dom";
 import GooseMascot from "@/components/common/GooseMascot";
 import MoodPicker from "@/components/common/MoodPicker";
 import FeatureCard from "@/components/common/FeatureCard";
 import { useUserStore } from "@/stores/useUserStore";
+import { useMessengerStore } from "@/stores/useMessengerStore";
 
 const GREETINGS = [
   "早上好呀，今天也要开心哦！",
@@ -14,11 +16,13 @@ const GREETINGS = [
 ];
 
 export default function Home() {
-  const { streakDays, checkIn, lastSignDate, addCoins } = useUserStore();
+  const { streakDays, checkIn, lastSignDate, isTodayMood, mood, moodDate } = useUserStore();
+  const { messages, hasSentMessageToday } = useMessengerStore();
   const [greeting] = useState(
     () => GREETINGS[Math.floor(Math.random() * GREETINGS.length)]
   );
   const [showCheckInSuccess, setShowCheckInSuccess] = useState(false);
+  const [checkInReward, setCheckInReward] = useState({ bonusCoins: 0, moodBonus: 0 });
   const [todayChecked, setTodayChecked] = useState(false);
 
   useEffect(() => {
@@ -26,12 +30,17 @@ export default function Home() {
     setTodayChecked(lastSignDate === today);
   }, [lastSignDate]);
 
+  const showMessengerGuide = useMemo(() => {
+    return isTodayMood("想爸妈") && !hasSentMessageToday();
+  }, [mood, moodDate, messages, isTodayMood, hasSentMessageToday]);
+
   const handleCheckIn = () => {
-    const success = checkIn();
-    if (success) {
+    const result = checkIn();
+    if (result.success) {
+      setCheckInReward({ bonusCoins: result.bonusCoins, moodBonus: result.moodBonus });
       setShowCheckInSuccess(true);
       setTodayChecked(true);
-      setTimeout(() => setShowCheckInSuccess(false), 2000);
+      setTimeout(() => setShowCheckInSuccess(false), 2500);
     }
   };
 
@@ -85,9 +94,19 @@ export default function Home() {
       {/* 签到成功提示 */}
       {showCheckInSuccess && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 animate-fade-in-up">
-          <div className="bg-warm-500 text-white px-6 py-3 rounded-2xl shadow-warm flex items-center gap-2">
-            <Gift size={20} />
-            <span className="font-medium">签到成功！+{10 + (streakDays - 1) * 2} 金币</span>
+          <div className="bg-warm-500 text-white px-6 py-4 rounded-2xl shadow-warm text-center">
+            <div className="flex items-center justify-center gap-2 mb-1">
+              <Gift size={20} />
+              <span className="font-medium">签到成功！</span>
+            </div>
+            <div className="text-sm">
+              <span>+{checkInReward.bonusCoins} 金币</span>
+              {checkInReward.moodBonus > 0 && (
+                <span className="ml-2 bg-white/20 px-2 py-0.5 rounded-full">
+                  开心心情 +{checkInReward.moodBonus} 金币
+                </span>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -131,6 +150,31 @@ export default function Home() {
         <div className="bg-white/60 backdrop-blur-sm rounded-3xl p-5 sm:p-6 shadow-soft max-w-lg mx-auto">
           <MoodPicker />
         </div>
+
+        {/* 信使鸟引导卡片 */}
+        {showMessengerGuide && (
+          <div className="mt-4 max-w-lg mx-auto animate-fade-in-up" style={{ animationDelay: "0.1s" }}>
+            <Link
+              to="/messenger"
+              className="block bg-gradient-to-r from-warm-100 to-warm-50 border-2 border-warm-200 rounded-2xl p-4 hover:shadow-md transition-all btn-bounce"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 bg-warm-200 rounded-full flex items-center justify-center text-2xl">
+                  🐦
+                </div>
+                <div className="flex-1 text-left">
+                  <p className="font-medium text-warm-700">
+                    要不要给小雁子带句话给爸爸妈妈？
+                  </p>
+                  <p className="text-sm text-warm-500">
+                    说句话、画幅画，让思念飞到爸妈身边～
+                  </p>
+                </div>
+                <Send size={20} className="text-warm-400" />
+              </div>
+            </Link>
+          </div>
+        )}
       </section>
 
       {/* 功能卡片 */}
